@@ -10,16 +10,7 @@ const PORT = process.env.PORT || 3000;
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.static(path.join(__dirname)));
-// Forcer HTTPS pour le microphone
-app.enable('trust proxy');
-app.use((req, res, next) => {
-    if (req.headers['x-forwarded-proto'] === 'http' && process.env.NODE_ENV === 'production') {
-        return res.redirect('https://' + req.headers.host + req.url);
-    }
-    next();
-});
 
-// Base de données SQLite
 let db;
 
 async function initDB() {
@@ -28,6 +19,7 @@ async function initDB() {
         driver: sqlite3.Database
     });
     
+    // Création des tables
     await db.exec(`
         CREATE TABLE IF NOT EXISTS users (
             pseudo TEXT PRIMARY KEY,
@@ -104,37 +96,48 @@ app.post('/api/login', async (req, res) => {
     }
 });
 
-// Messages
+// Messages - GET
 app.get('/api/messages/:type/:dest', async (req, res) => {
     const { type, dest } = req.params;
     const now = Date.now();
     try {
         let query = 'SELECT * FROM messages WHERE type = ?';
         let params = [type];
+        
         if (type !== 'public') {
             query += ' AND dest = ?';
             params.push(dest);
         }
+        
         query += ' AND (exp IS NULL OR exp > ?) ORDER BY date ASC';
         params.push(now);
         
         const messages = await db.all(query, params);
         res.json(messages.map(m => ({ ...m, likes: JSON.parse(m.likes || '[]') })));
     } catch (err) {
+        console.error('Erreur GET messages:', err);
         res.status(500).json({ error: err.message });
     }
 });
 
+// Messages - POST (CORRIGÉ)
 app.post('/api/messages', async (req, res) => {
     const { id, auteur, texte, type, dest, exp, vocal, vocalDur } = req.body;
     const messageId = id || Date.now() + '_' + Math.random();
+    const date = new Date().toISOString();
+    
+    console.log('📨 Réception message:', { auteur, texte, type, dest });
+    
     try {
         await db.run(
-            'INSERT INTO messages (id, auteur, texte, type, dest, exp, vocal, vocalDur, date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            messageId, auteur, texte, type, dest, exp, vocal, vocalDur, new Date().toISOString()
+            `INSERT INTO messages (id, auteur, texte, type, dest, exp, vocal, vocalDur, date, likes) 
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            messageId, auteur, texte, type, dest, exp, vocal, vocalDur, date, '[]'
         );
-        res.json({ id: messageId });
+        console.log('✅ Message sauvegardé avec ID:', messageId);
+        res.json({ id: messageId, success: true });
     } catch (err) {
+        console.error('❌ Erreur insertion message:', err);
         res.status(500).json({ error: err.message });
     }
 });
@@ -405,21 +408,16 @@ app.put('/api/notifications/:pseudo', async (req, res) => {
     }
 });
 
-// ============ ROUTES PRINCIPALES ============
-
-// Route racine
+// Route principale
 app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-// Route pour index.html
 app.get('/index.html', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-// Pour toutes les autres routes (SPA)
 app.get('*', (req, res) => {
-    // Ne pas interférer avec les routes API
     if (req.path.startsWith('/api/')) {
         return res.status(404).json({ error: 'API non trouvée' });
     }
@@ -434,4 +432,5 @@ initDB().then(() => {
     });
 }).catch(err => {
     console.error('❌ Erreur base de données:', err);
+    process.exit(1);
 });
