@@ -1621,7 +1621,7 @@
 <script>
 // ============================================================
 // NOTECHAT - VERSION AVEC BASE DE DONNÉES SQLITE
-// TOUT LE DESIGN RESTE IDENTIQUE
+// CORRECTION DES MESSAGES EN TEMPS RÉEL
 // ============================================================
 
 const API_URL = window.location.origin;
@@ -1893,7 +1893,7 @@ function deconnecter() {
     ouvrirConfirm('🚪', 'Déconnexion', 'Es-tu sûr de vouloir te déconnecter de NoteChat ?', 'Se déconnecter', _doDeconnexion);
 }
 
-// ========== ENVOI DE MESSAGE ==========
+// ========== ENVOI DE MESSAGE CORRIGÉ ==========
 async function send() {
     if ((tab === 'prive' || tab === 'grp') && !convId) {
         alert('Sélectionne une conversation');
@@ -1911,11 +1911,19 @@ async function send() {
     };
     
     try {
+        // Envoyer le message
         await apiCall('/api/messages', 'POST', message);
-        await chargerDonnees();
-        loadMsgs();
+        
+        // Vider l'input immédiatement
         document.getElementById('minp').value = '';
         
+        // Recharger les données
+        await chargerDonnees();
+        
+        // Recharger les messages
+        await loadMsgs();
+        
+        // Notifications
         if (convType === 'prive' && convId && convId !== me) {
             addNotifForUser(convId, '💬', `<b>${me}</b> t'a envoyé un message privé`, 'messages');
         }
@@ -1927,8 +1935,21 @@ async function send() {
                 });
             }
         }
+        
+        // Forcer le scroll en bas
+        const msgsArea = document.getElementById('msgs-area');
+        if (msgsArea) {
+            setTimeout(() => {
+                msgsArea.scrollTop = msgsArea.scrollHeight;
+            }, 100);
+        }
+        
+        // Mettre à jour le badge
+        badge();
+        
     } catch (err) {
         console.error('Erreur envoi:', err);
+        showToast('❌ Erreur lors de l\'envoi du message', true);
     }
 }
 
@@ -2010,6 +2031,53 @@ function badge() {
         b.style.display = 'none';
     }
 }
+
+// ========== RAFRAÎCHISSEMENT EN TEMPS RÉEL ==========
+let lastMsgId = null;
+
+async function refreshMessagesIfNeeded() {
+    if (!me) return;
+    
+    try {
+        let url = '/api/messages/';
+        if (convType === 'public') {
+            url += 'public/null';
+        } else if (convType === 'prive' && convId) {
+            url += 'prive/' + convId;
+        } else if (convType === 'eph') {
+            url += 'eph/null';
+        } else if (convType === 'grp' && convId) {
+            url += 'grp/' + convId;
+        } else {
+            return;
+        }
+        
+        const newMsgs = await apiCall(url);
+        
+        // Vérifier s'il y a de nouveaux messages
+        if (newMsgs.length !== msgs.length || JSON.stringify(newMsgs) !== JSON.stringify(msgs)) {
+            msgs = newMsgs;
+            if (tab !== 'public' && tab !== 'compte' && tab !== 'aide' && tab !== 'notif') {
+                await loadMsgs();
+            }
+            badge();
+            
+            // Scroll en bas si nouveau message
+            const area = document.getElementById('msgs-area');
+            if (area && newMsgs.length > 0) {
+                const lastMsg = newMsgs[newMsgs.length - 1];
+                if (lastMsg && lastMsg.auteur !== me) {
+                    area.scrollTop = area.scrollHeight;
+                }
+            }
+        }
+    } catch (err) {
+        console.error('Erreur refresh messages:', err);
+    }
+}
+
+// Vérifier les nouveaux messages toutes les 2 secondes
+setInterval(refreshMessagesIfNeeded, 2000);
 
 // ========== NAVIGATION TABS ==========
 function goTab(t) {
