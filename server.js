@@ -11,7 +11,7 @@ app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.static(path.join(__dirname)));
 
-// Initialisation de la base SQLite
+// Base de données SQLite
 let db;
 
 async function initDB() {
@@ -20,7 +20,6 @@ async function initDB() {
         driver: sqlite3.Database
     });
     
-    // Création des tables
     await db.exec(`
         CREATE TABLE IF NOT EXISTS users (
             pseudo TEXT PRIMARY KEY,
@@ -398,8 +397,24 @@ app.put('/api/notifications/:pseudo', async (req, res) => {
     }
 });
 
-// Route principale
+// ============ ROUTES PRINCIPALES ============
+
+// Route racine
+app.get('/', (req, res) => {
+    res.sendFile(path.join(__dirname, 'index.html'));
+});
+
+// Route pour index.html
+app.get('/index.html', (req, res) => {
+    res.sendFile(path.join(__dirname, 'index.html'));
+});
+
+// Pour toutes les autres routes (SPA)
 app.get('*', (req, res) => {
+    // Ne pas interférer avec les routes API
+    if (req.path.startsWith('/api/')) {
+        return res.status(404).json({ error: 'API non trouvée' });
+    }
     res.sendFile(path.join(__dirname, 'index.html'));
 });
 
