@@ -10,9 +10,10 @@ const PORT = process.env.PORT || 3000;
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.static(path.join(__dirname)));
-// Forcer HTTPS (pour le microphone)
+// Forcer HTTPS pour le microphone
+app.enable('trust proxy');
 app.use((req, res, next) => {
-    if (req.headers['x-forwarded-proto'] !== 'https' && process.env.NODE_ENV === 'production') {
+    if (req.headers['x-forwarded-proto'] === 'http' && process.env.NODE_ENV === 'production') {
         return res.redirect('https://' + req.headers.host + req.url);
     }
     next();
