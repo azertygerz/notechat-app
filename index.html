@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>NoteChat</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -916,6 +916,426 @@
         .confirm-btns button:hover { opacity: 0.85; }
         .confirm-ok { background: #f02849; color: #fff; }
         .confirm-no { background: #f0f2f5; color: #050505; }
+
+        /* ===== MENU HAMBURGER POUR MOBILE ===== */
+        .menu-toggle {
+            display: none;
+            position: fixed;
+            top: 12px;
+            left: 12px;
+            z-index: 1001;
+            background: #0084ff;
+            color: white;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            transition: all 0.2s;
+        }
+        .menu-toggle:hover {
+            transform: scale(1.05);
+        }
+        .menu-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 999;
+        }
+        .menu-overlay.active {
+            display: block;
+        }
+
+        /* ===== RESPONSIVE MOBILE ===== */
+        @media (max-width: 768px) {
+            .menu-toggle {
+                display: flex;
+            }
+            
+            .sidebar {
+                position: fixed;
+                left: -300px;
+                top: 0;
+                z-index: 1000;
+                transition: left 0.3s ease;
+                box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            }
+            
+            .sidebar.open {
+                left: 0;
+            }
+            
+            .chat-area, .compte-area, .video-area, .aide-area, .notif-area {
+                width: 100%;
+                margin-left: 0;
+            }
+            
+            .vid-inner {
+                max-width: 100%;
+                height: 85vh;
+                border-radius: 0;
+            }
+            
+            .vid-actions-right {
+                left: auto;
+                right: 8px;
+                bottom: 20px;
+                gap: 12px;
+            }
+            
+            .vid-btn-icon {
+                width: 32px;
+                height: 32px;
+                font-size: 14px;
+            }
+            
+            .vid-btn-lbl {
+                font-size: 9px;
+            }
+            
+            .compte-hdr {
+                flex-direction: column;
+                text-align: center;
+                padding: 16px;
+            }
+            
+            .profile-stats {
+                justify-content: center;
+            }
+            
+            .profile-av {
+                width: 70px;
+                height: 70px;
+                font-size: 24px;
+            }
+            
+            .msg-stack {
+                max-width: 85%;
+            }
+            
+            .bubble {
+                font-size: 14px;
+                padding: 8px 12px;
+            }
+            
+            .input-bar {
+                padding: 8px 12px;
+            }
+            
+            .input-bar input {
+                font-size: 14px;
+                padding: 8px 12px;
+            }
+            
+            .nav-tabs {
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                flex-direction: row;
+                background: white;
+                border-top: 1px solid #e4e6ea;
+                padding: 6px 8px;
+                z-index: 100;
+                justify-content: space-around;
+            }
+            
+            .nav-tab {
+                flex-direction: column;
+                padding: 5px 0;
+                gap: 2px;
+            }
+            
+            .nav-tab .tab-icon {
+                width: 28px;
+                height: 28px;
+                font-size: 14px;
+            }
+            
+            .nav-tab .tab-label {
+                font-size: 10px;
+            }
+            
+            .tab-badge {
+                top: -2px;
+                left: 18px;
+            }
+            
+            .chat-area, .compte-area, .video-area, .aide-area, .notif-area {
+                margin-bottom: 60px;
+                height: calc(100vh - 60px);
+            }
+            
+            .video-feed {
+                height: calc(100vh - 110px);
+            }
+            
+            .vid-item {
+                height: calc(100vh - 110px);
+            }
+            
+            .sb-bottom {
+                display: none;
+            }
+            
+            .search-wrap {
+                padding: 8px 12px;
+            }
+            
+            .modal-box, .vid-modal-box {
+                width: 95%;
+                padding: 16px;
+            }
+            
+            .comments-panel {
+                width: 100%;
+                height: 80vh;
+            }
+            
+            .profile-modal-panel {
+                width: 100%;
+                max-height: 90vh;
+            }
+            
+            .emoji-picker {
+                width: 260px;
+                bottom: 80px;
+                left: 10px;
+            }
+            
+            .emoji-grid {
+                grid-template-columns: repeat(7, 1fr);
+            }
+            
+            .pm-pubs-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+            
+            .post-card {
+                margin-bottom: 10px;
+            }
+            
+            .post-hdr {
+                padding: 10px 12px;
+            }
+            
+            .post-body {
+                padding: 0 12px 10px;
+                font-size: 14px;
+            }
+            
+            .post-img {
+                max-height: 250px;
+            }
+            
+            .post-action-btn {
+                padding: 8px;
+                font-size: 12px;
+            }
+            
+            .chat-hdr {
+                padding: 10px 12px;
+            }
+            
+            .hdr-av {
+                width: 35px;
+                height: 35px;
+                font-size: 14px;
+            }
+            
+            .hdr-name {
+                font-size: 14px;
+            }
+            
+            .msgs-area {
+                padding: 12px;
+            }
+            
+            .msg-av {
+                width: 32px;
+                height: 32px;
+                font-size: 12px;
+            }
+            
+            .msg-author-lbl {
+                font-size: 10px;
+            }
+            
+            .voice-btn, .emoji-btn {
+                width: 32px;
+                height: 32px;
+                font-size: 18px;
+            }
+            
+            .send-btn {
+                width: 34px;
+                height: 34px;
+                font-size: 14px;
+            }
+            
+            .aide-hdr {
+                padding: 16px;
+            }
+            
+            .aide-hdr h2 {
+                font-size: 18px;
+            }
+            
+            .aide-content {
+                padding: 12px;
+            }
+            
+            .aide-section-hdr {
+                padding: 12px;
+            }
+            
+            .aide-section-body {
+                padding: 12px;
+            }
+            
+            .aide-step {
+                gap: 8px;
+            }
+            
+            .aide-step-num {
+                width: 22px;
+                height: 22px;
+                font-size: 11px;
+            }
+            
+            .aide-step-txt {
+                font-size: 13px;
+            }
+            
+            .notif-hdr {
+                padding: 12px 16px;
+            }
+            
+            .notif-hdr h2 {
+                font-size: 18px;
+            }
+            
+            .notif-item {
+                padding: 10px;
+            }
+            
+            .notif-icon {
+                font-size: 18px;
+            }
+            
+            .notif-txt {
+                font-size: 13px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .login-card {
+                padding: 24px 20px;
+                width: 90vw;
+            }
+            
+            .login-card .logo {
+                font-size: 28px;
+            }
+            
+            .login-card input, .btn-login {
+                padding: 10px 14px;
+            }
+            
+            .vid-actions-right {
+                right: 4px;
+                gap: 8px;
+            }
+            
+            .vid-btn-icon {
+                width: 28px;
+                height: 28px;
+                font-size: 12px;
+            }
+            
+            .vid-btn-lbl {
+                font-size: 8px;
+            }
+            
+            .vid-overlay-bottom {
+                padding: 8px 8px 12px;
+            }
+            
+            .vid-author-av {
+                width: 24px;
+                height: 24px;
+            }
+            
+            .vid-author-name {
+                font-size: 11px;
+            }
+            
+            .vid-title-txt {
+                font-size: 10px;
+            }
+            
+            .vid-desc-txt {
+                font-size: 9px;
+            }
+            
+            .profile-stats {
+                gap: 12px;
+            }
+            
+            .stat-num {
+                font-size: 14px;
+            }
+            
+            .stat-lbl {
+                font-size: 10px;
+            }
+            
+            .compte-tab {
+                font-size: 11px;
+                padding: 10px;
+            }
+            
+            .pub-form textarea {
+                min-height: 60px;
+                font-size: 13px;
+            }
+            
+            .pub-img-btn {
+                padding: 6px 8px;
+                font-size: 12px;
+            }
+            
+            .btn-publier {
+                padding: 6px 12px;
+                font-size: 12px;
+            }
+            
+            .dl-card {
+                padding: 10px 12px;
+            }
+            
+            .dl-icon {
+                font-size: 22px;
+            }
+            
+            .dl-name {
+                font-size: 13px;
+            }
+            
+            .dl-btn {
+                padding: 5px 10px;
+                font-size: 11px;
+            }
+        }
     </style>
 </head>
 <body>
@@ -936,6 +1356,10 @@
 <!-- APP -->
 <div id="page-app">
     <div class="app">
+
+        <!-- Bouton menu hamburger pour mobile -->
+        <button class="menu-toggle" onclick="toggleMenu()">☰</button>
+        <div class="menu-overlay" onclick="toggleMenu()"></div>
 
         <!-- SIDEBAR -->
         <div class="sidebar">
@@ -1151,6 +1575,7 @@
 
     </div>
 </div>
+
 <div class="vid-modal-bg" id="vid-modal">
     <div class="vid-modal-box">
         <h3>📹 Publier une vidéo</h3>
@@ -1167,6 +1592,7 @@
         </div>
     </div>
 </div>
+
 <div class="modal-bg" id="grp-modal">
     <div class="modal-box">
         <h3>Créer un groupe</h3>
@@ -1207,6 +1633,24 @@ function forceHTTPS() {
     }
 }
 forceHTTPS();
+
+// Menu mobile
+function toggleMenu() {
+    const sidebar = document.querySelector('.sidebar');
+    const overlay = document.querySelector('.menu-overlay');
+    sidebar.classList.toggle('open');
+    overlay.classList.toggle('active');
+}
+
+// Fermer le menu quand on clique sur un lien
+document.querySelectorAll('.nav-tab, .sb-bot-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        if (window.innerWidth <= 768) {
+            document.querySelector('.sidebar')?.classList.remove('open');
+            document.querySelector('.menu-overlay')?.classList.remove('active');
+        }
+    });
+});
 
 // Variables globales
 let users = [];
@@ -1384,7 +1828,7 @@ function updateAvatarsUI() {
     document.getElementById('stat-dls').textContent = myAbonnes;
 }
 
-// ========== CHANGER PHOTO (CORRIGÉE) ==========
+// ========== CHANGER PHOTO ==========
 async function changerPhoto(e) {
     const file = e.target.files[0];
     if (!file) return;
@@ -2624,7 +3068,7 @@ async function clearNotifsCompte() {
     goCompteTab('notifs');
 }
 
-// ========== MESSAGES VOCAUX (CORRIGÉ AVEC HTTPS) ==========
+// ========== MESSAGES VOCAUX ==========
 let _mediaRecorder = null;
 let _audioChunks = [];
 let _isRecording = false;
@@ -2677,7 +3121,6 @@ function toggleVoice() {
 }
 
 function startVoice() {
-    // Vérification HTTPS (sauf localhost)
     if (window.location.protocol === 'http:' && window.location.hostname !== 'localhost') {
         showVoiceError('⚠️ Le microphone nécessite HTTPS. Rechargez la page.');
         return;
@@ -3059,6 +3502,7 @@ document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopAllVideos();
 });
 </script>
+
 <!-- USER PROFILE MODAL -->
 <div class="profile-modal-bg" id="profile-modal">
     <div class="profile-modal-panel">
@@ -3096,5 +3540,6 @@ document.addEventListener('visibilitychange', () => {
         </div>
     </div>
 </div>
+
 </body>
 </html>
