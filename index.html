@@ -1194,14 +1194,21 @@
 
 <script>
 // ============================================================
-// NOTECHAT - VERSION AVEC BASE DE DONNÉES (MongoDB)
+// NOTECHAT - VERSION AVEC BASE DE DONNÉES SQLITE
 // TOUT LE DESIGN RESTE IDENTIQUE
-// SEUL LE STOCKAGE CHANGE (localStorage → API)
 // ============================================================
 
 const API_URL = window.location.origin;
 
-// Variables globales (inchangées)
+// Forcer HTTPS pour le microphone
+function forceHTTPS() {
+    if (window.location.protocol === 'http:' && window.location.hostname !== 'localhost') {
+        window.location.href = 'https://' + window.location.host + window.location.pathname;
+    }
+}
+forceHTTPS();
+
+// Variables globales
 let users = [];
 let msgs = [];
 let grps = [];
@@ -1219,9 +1226,27 @@ let vidData = null;
 let grpPhotoData = null;
 let vidBlobURLs = {};
 
-// Couleurs pour avatars (inchangé)
+// Couleurs pour avatars
 const C = ['c0','c1','c2','c3','c4','c5','c6','c7','c8','c9'];
 function ac(n) { let h = 0; for (let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) % C.length; return C[h]; }
+
+// Toast notification
+function showToast(message, isError = false) {
+    const toast = document.createElement('div');
+    toast.textContent = message;
+    toast.style.position = 'fixed';
+    toast.style.bottom = '20px';
+    toast.style.left = '50%';
+    toast.style.transform = 'translateX(-50%)';
+    toast.style.backgroundColor = isError ? '#f02849' : '#00c851';
+    toast.style.color = 'white';
+    toast.style.padding = '10px 20px';
+    toast.style.borderRadius = '8px';
+    toast.style.zIndex = '10000';
+    toast.style.fontSize = '14px';
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 3000);
+}
 
 // ========== FONCTIONS API ==========
 async function apiCall(endpoint, method = 'GET', data = null) {
@@ -1253,12 +1278,12 @@ async function chargerDonnees() {
     }
 }
 
-// ========== SAUVEGARDE (uniquement pour les téléchargements locaux) ==========
+// ========== SAUVEGARDE ==========
 function save() {
     localStorage.setItem('nc_dls_' + me, JSON.stringify(dls));
 }
 
-// ========== FONCTIONS UTILITAIRES (inchangées) ==========
+// ========== FONCTIONS UTILITAIRES ==========
 function getPhoto(u) {
     const user = users.find(user => user.pseudo === u);
     return user?.photo || null;
@@ -1359,15 +1384,28 @@ function updateAvatarsUI() {
     document.getElementById('stat-dls').textContent = myAbonnes;
 }
 
-// ========== CHANGER PHOTO ==========
+// ========== CHANGER PHOTO (CORRIGÉE) ==========
 async function changerPhoto(e) {
     const file = e.target.files[0];
     if (!file) return;
+    
+    const profileAv = document.getElementById('profile-av');
+    const originalContent = profileAv.innerHTML;
+    profileAv.innerHTML = '<div style="font-size:12px;">⏳</div>';
+    
     const reader = new FileReader();
     reader.onload = async ev => {
-        await apiCall(`/api/users/${me}`, 'PUT', { photo: ev.target.result });
-        await chargerDonnees();
-        updateAvatarsUI();
+        const photoData = ev.target.result;
+        try {
+            await apiCall(`/api/users/${me}`, 'PUT', { photo: photoData });
+            await chargerDonnees();
+            updateAvatarsUI();
+            showToast('✅ Photo de profil mise à jour');
+        } catch (err) {
+            console.error('Erreur sauvegarde photo:', err);
+            showToast('❌ Erreur lors de la sauvegarde', true);
+            profileAv.innerHTML = originalContent;
+        }
     };
     reader.readAsDataURL(file);
 }
@@ -1434,7 +1472,6 @@ async function send() {
         loadMsgs();
         document.getElementById('minp').value = '';
         
-        // Notifications
         if (convType === 'prive' && convId && convId !== me) {
             addNotifForUser(convId, '💬', `<b>${me}</b> t'a envoyé un message privé`, 'messages');
         }
@@ -2587,7 +2624,7 @@ async function clearNotifsCompte() {
     goCompteTab('notifs');
 }
 
-// ========== MESSAGES VOCAUX ==========
+// ========== MESSAGES VOCAUX (CORRIGÉ AVEC HTTPS) ==========
 let _mediaRecorder = null;
 let _audioChunks = [];
 let _isRecording = false;
@@ -2640,10 +2677,17 @@ function toggleVoice() {
 }
 
 function startVoice() {
-    if (!navigator.mediaDevices?.getUserMedia) {
-        showVoiceError('Microphone non supporté');
+    // Vérification HTTPS (sauf localhost)
+    if (window.location.protocol === 'http:' && window.location.hostname !== 'localhost') {
+        showVoiceError('⚠️ Le microphone nécessite HTTPS. Rechargez la page.');
         return;
     }
+    
+    if (!navigator.mediaDevices?.getUserMedia) {
+        showVoiceError('Microphone non supporté dans ce navigateur');
+        return;
+    }
+    
     navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
         _audioChunks = [];
         const mimeType =
