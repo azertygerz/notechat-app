@@ -19,7 +19,6 @@ async function initDB() {
         driver: sqlite3.Database
     });
     
-    // Création des tables
     await db.exec(`
         CREATE TABLE IF NOT EXISTS users (
             pseudo TEXT PRIMARY KEY,
@@ -96,53 +95,62 @@ app.post('/api/login', async (req, res) => {
     }
 });
 
-// Messages - GET
-app.get('/api/messages/:type/:dest', async (req, res) => {
-    const { type, dest } = req.params;
-    const now = Date.now();
+// Récupérer tous les messages publics
+app.get('/api/messages/public/null', async (req, res) => {
     try {
-        let query = 'SELECT * FROM messages WHERE type = ?';
-        let params = [type];
-        
-        if (type !== 'public') {
-            query += ' AND dest = ?';
-            params.push(dest);
-        }
-        
-        query += ' AND (exp IS NULL OR exp > ?) ORDER BY date ASC';
-        params.push(now);
-        
-        const messages = await db.all(query, params);
+        const messages = await db.all('SELECT * FROM messages WHERE type = "public" ORDER BY date ASC');
         res.json(messages.map(m => ({ ...m, likes: JSON.parse(m.likes || '[]') })));
     } catch (err) {
-        console.error('Erreur GET messages:', err);
+        console.error('Erreur messages publics:', err);
         res.status(500).json({ error: err.message });
     }
 });
 
-// Messages - POST (CORRIGÉ)
+// Récupérer les messages par type et destinataire
+app.get('/api/messages/:type/:dest', async (req, res) => {
+    const { type, dest } = req.params;
+    try {
+        let query = 'SELECT * FROM messages WHERE type = ?';
+        let params = [type];
+        
+        if (type !== 'public' && dest !== 'null') {
+            query += ' AND dest = ?';
+            params.push(dest);
+        }
+        
+        query += ' ORDER BY date ASC';
+        
+        const messages = await db.all(query, params);
+        res.json(messages.map(m => ({ ...m, likes: JSON.parse(m.likes || '[]') })));
+    } catch (err) {
+        console.error('Erreur messages:', err);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// Envoyer un message
 app.post('/api/messages', async (req, res) => {
-    const { id, auteur, texte, type, dest, exp, vocal, vocalDur } = req.body;
-    const messageId = id || Date.now() + '_' + Math.random();
+    const { auteur, texte, type, dest, exp, vocal, vocalDur } = req.body;
+    const id = Date.now() + '_' + Math.random().toString(36).substr(2, 6);
     const date = new Date().toISOString();
     
-    console.log('📨 Réception message:', { auteur, texte, type, dest });
+    console.log('📨 Nouveau message:', { auteur, texte, type, dest });
     
     try {
         await db.run(
             `INSERT INTO messages (id, auteur, texte, type, dest, exp, vocal, vocalDur, date, likes) 
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            messageId, auteur, texte, type, dest, exp, vocal, vocalDur, date, '[]'
+            id, auteur, texte, type, dest || null, exp || null, vocal || null, vocalDur || null, date, '[]'
         );
-        console.log('✅ Message sauvegardé avec ID:', messageId);
-        res.json({ id: messageId, success: true });
+        console.log('✅ Message sauvegardé:', id);
+        res.json({ id, success: true });
     } catch (err) {
-        console.error('❌ Erreur insertion message:', err);
+        console.error('❌ Erreur insertion:', err);
         res.status(500).json({ error: err.message });
     }
 });
 
-// Utilisateurs
+// Récupérer tous les utilisateurs
 app.get('/api/users', async (req, res) => {
     try {
         const users = await db.all('SELECT pseudo, photo, amis FROM users');
@@ -152,6 +160,7 @@ app.get('/api/users', async (req, res) => {
     }
 });
 
+// Récupérer un utilisateur spécifique
 app.get('/api/users/:pseudo', async (req, res) => {
     try {
         const user = await db.get('SELECT pseudo, photo, amis FROM users WHERE pseudo = ?', req.params.pseudo);
@@ -164,26 +173,19 @@ app.get('/api/users/:pseudo', async (req, res) => {
     }
 });
 
+// Mettre à jour un utilisateur
 app.put('/api/users/:pseudo', async (req, res) => {
     const { amis, photo, notifications } = req.body;
     try {
-        const updates = [];
-        const values = [];
         if (amis !== undefined) {
-            updates.push('amis = ?');
-            values.push(JSON.stringify(amis));
+            await db.run('UPDATE users SET amis = ? WHERE pseudo = ?', JSON.stringify(amis), req.params.pseudo);
         }
         if (photo !== undefined) {
-            updates.push('photo = ?');
-            values.push(photo);
+            await db.run('UPDATE users SET photo = ? WHERE pseudo = ?', photo, req.params.pseudo);
         }
         if (notifications !== undefined) {
-            updates.push('notifications = ?');
-            values.push(JSON.stringify(notifications));
+            await db.run('UPDATE users SET notifications = ? WHERE pseudo = ?', JSON.stringify(notifications), req.params.pseudo);
         }
-        values.push(req.params.pseudo);
-        
-        await db.run(`UPDATE users SET ${updates.join(', ')} WHERE pseudo = ?`, values);
         res.json({ success: true });
     } catch (err) {
         res.status(500).json({ error: err.message });
@@ -201,12 +203,12 @@ app.get('/api/publications', async (req, res) => {
 });
 
 app.post('/api/publications', async (req, res) => {
-    const { auteur, texte, img, likes, comments } = req.body;
+    const { auteur, texte, img } = req.body;
     const id = 'p_' + Date.now();
     try {
         await db.run(
             'INSERT INTO publications (id, auteur, texte, img, date, likes, comments) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            id, auteur, texte, img, new Date().toISOString(), JSON.stringify(likes || []), JSON.stringify(comments || [])
+            id, auteur, texte || '', img || null, new Date().toISOString(), '[]', '[]'
         );
         res.json({ id });
     } catch (err) {
@@ -233,18 +235,6 @@ app.put('/api/publications/:id/like', async (req, res) => {
     }
 });
 
-app.post('/api/publications/:id/comment', async (req, res) => {
-    try {
-        const pub = await db.get('SELECT comments FROM publications WHERE id = ?', req.params.id);
-        let comments = JSON.parse(pub.comments || '[]');
-        comments.push(req.body);
-        await db.run('UPDATE publications SET comments = ? WHERE id = ?', JSON.stringify(comments), req.params.id);
-        res.json({ success: true });
-    } catch (err) {
-        res.status(500).json({ error: err.message });
-    }
-});
-
 app.delete('/api/publications/:id', async (req, res) => {
     try {
         await db.run('DELETE FROM publications WHERE id = ?', req.params.id);
@@ -265,12 +255,12 @@ app.get('/api/groupes', async (req, res) => {
 });
 
 app.post('/api/groupes', async (req, res) => {
-    const { nom, photo, membres, created } = req.body;
+    const { nom, photo, membres } = req.body;
     const id = 'g_' + Date.now();
     try {
         await db.run(
             'INSERT INTO groupes (id, nom, photo, membres, created) VALUES (?, ?, ?, ?, ?)',
-            id, nom, photo, JSON.stringify(membres), created || new Date().toISOString()
+            id, nom, photo || null, JSON.stringify(membres), new Date().toISOString()
         );
         res.json({ id });
     } catch (err) {
@@ -280,11 +270,11 @@ app.post('/api/groupes', async (req, res) => {
 
 // Vidéos
 app.post('/api/videos', async (req, res) => {
-    const { id, auteur, title, desc, date, likes, dislikes, comments, data } = req.body;
+    const { id, auteur, title, desc, data } = req.body;
     try {
         await db.run(
             'INSERT INTO videos (id, auteur, title, desc, date, likes, dislikes, comments, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            id, auteur, title, desc, date, JSON.stringify(likes || []), JSON.stringify(dislikes || []), JSON.stringify(comments || []), data
+            id, auteur, title || '', desc || '', new Date().toISOString(), '[]', '[]', '[]', data || null
         );
         res.json({ success: true });
     } catch (err) {
@@ -304,8 +294,7 @@ app.get('/api/videos', async (req, res) => {
 app.get('/api/videos/:id/data', async (req, res) => {
     try {
         const video = await db.get('SELECT data FROM videos WHERE id = ?', req.params.id);
-        if (!video || !video.data) return res.status(404).json({ error: 'Vidéo non trouvée' });
-        res.json({ data: video.data });
+        res.json({ data: video?.data || null });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
@@ -327,40 +316,6 @@ app.put('/api/videos/:id/like', async (req, res) => {
             dislikes = dislikes.filter(d => d !== userId);
         }
         await db.run('UPDATE videos SET likes = ?, dislikes = ? WHERE id = ?', JSON.stringify(likes), JSON.stringify(dislikes), req.params.id);
-        res.json({ success: true });
-    } catch (err) {
-        res.status(500).json({ error: err.message });
-    }
-});
-
-app.put('/api/videos/:id/dislike', async (req, res) => {
-    const { userId } = req.body;
-    try {
-        const video = await db.get('SELECT likes, dislikes FROM videos WHERE id = ?', req.params.id);
-        if (!video) return res.status(404).json({ error: 'Vidéo non trouvée' });
-        
-        let likes = JSON.parse(video.likes || '[]');
-        let dislikes = JSON.parse(video.dislikes || '[]');
-        
-        if (dislikes.includes(userId)) {
-            dislikes = dislikes.filter(d => d !== userId);
-        } else {
-            dislikes.push(userId);
-            likes = likes.filter(l => l !== userId);
-        }
-        await db.run('UPDATE videos SET likes = ?, dislikes = ? WHERE id = ?', JSON.stringify(likes), JSON.stringify(dislikes), req.params.id);
-        res.json({ success: true });
-    } catch (err) {
-        res.status(500).json({ error: err.message });
-    }
-});
-
-app.post('/api/videos/:id/comment', async (req, res) => {
-    try {
-        const video = await db.get('SELECT comments FROM videos WHERE id = ?', req.params.id);
-        let comments = JSON.parse(video.comments || '[]');
-        comments.push(req.body);
-        await db.run('UPDATE videos SET comments = ? WHERE id = ?', JSON.stringify(comments), req.params.id);
         res.json({ success: true });
     } catch (err) {
         res.status(500).json({ error: err.message });
@@ -410,10 +365,6 @@ app.put('/api/notifications/:pseudo', async (req, res) => {
 
 // Route principale
 app.get('/', (req, res) => {
-    res.sendFile(path.join(__dirname, 'index.html'));
-});
-
-app.get('/index.html', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
 
